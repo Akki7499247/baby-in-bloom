@@ -1,0 +1,53 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // IMPORTANT: Replace this email with your own Google account before publishing.
+    function organizer() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'REPLACE_WITH_YOUR_GOOGLE_EMAIL@gmail.com';
+    }
+    function signedIn() { return request.auth != null; }
+    function owner(uid) { return signedIn() && request.auth.uid == uid; }
+    function validRsvp() {
+      return request.resource.data.keys().hasOnly(['name','email','message','attending','guests','updatedAt'])
+        && request.resource.data.keys().hasAll(['name','email','message','attending','guests','updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+        && request.resource.data.email is string && request.resource.data.email.size() <= 120
+        && request.resource.data.message is string && request.resource.data.message.size() <= 300
+        && request.resource.data.attending is bool
+        && request.resource.data.guests is int
+        && request.resource.data.guests >= 0 && request.resource.data.guests <= 6
+        && (request.resource.data.attending ? request.resource.data.guests >= 1 : request.resource.data.guests == 0)
+        && request.resource.data.updatedAt == request.time;
+    }
+    match /rsvps/{uid} {
+      allow get: if owner(uid) || organizer();
+      allow list: if organizer();
+      allow create, update: if owner(uid) && validRsvp();
+      allow delete: if owner(uid) || organizer();
+    }
+    function validPrediction() {
+      return request.resource.data.keys().hasOnly(['gender'])
+        && request.resource.data.keys().hasAll(['gender'])
+        && request.resource.data.gender in ['boy','girl'];
+    }
+    match /predictions/{uid} {
+      // Only gender and a random Firebase UID are visible to signed-in visitors.
+      allow read: if signedIn();
+      allow create, update: if owner(uid) && validPrediction();
+      allow delete: if owner(uid) || organizer();
+    }
+    match /giftReservations/{giftId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && giftId in ['blanket','clothes','diapers','books','bath','feeding','toys','nursery']
+        && request.resource.data.keys().hasOnly(['reservedBy'])
+        && request.resource.data.keys().hasAll(['reservedBy'])
+        && request.resource.data.reservedBy == request.auth.uid;
+      allow update: if false;
+      allow delete: if signedIn() && (resource.data.reservedBy == request.auth.uid || organizer());
+    }
+  }
+}
