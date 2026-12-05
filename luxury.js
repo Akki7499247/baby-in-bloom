@@ -1,9 +1,5 @@
 (()=>{
- const stage=document.getElementById('envelopeStage'), invitation=document.getElementById('invitation'), reduced=matchMedia('(prefers-reduced-motion: reduce)');
- let opening=false;
- window.scrollTo(0,0);
- function open(){if(opening)return;opening=true;stage.classList.add('open');setTimeout(()=>{stage.hidden=true;invitation.hidden=false;invitation.inert=false;history.replaceState(null,'',location.pathname+location.search);window.scrollTo(0,0);invitation.querySelector('h1').focus({preventScroll:true});},reduced.matches?0:900)}
- for(const id of ['openEnvelope','skipEnvelope'])document.getElementById(id).addEventListener('click',open);
+ const invitation=document.getElementById('invitation'), reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const target=Date.parse('2027-01-31T11:00:00-05:00');function tick(){let s=Math.max(0,Math.floor((target-Date.now())/1000));for(const [id,n] of [['days',Math.floor(s/86400)],['hours',Math.floor(s/3600)%24],['minutes',Math.floor(s/60)%60],['seconds',s%60]])document.getElementById(id).textContent=String(n).padStart(2,'0')}tick();setInterval(tick,1000);
  let cleanup=()=>{};
  document.addEventListener('bloom-celebrate',e=>{
