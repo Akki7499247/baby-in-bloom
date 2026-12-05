@@ -1,0 +1,14 @@
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {getAuth,onAuthStateChanged,signInAnonymously} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import {getFirestore,doc,getDoc,setDoc,collection,onSnapshot,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import {firebaseConfig} from './firebase-config.js';
+const status=t=>document.getElementById('status').textContent=t;
+const form=document.querySelector('#rsvp'), buttons=[...document.querySelectorAll('[data-vote],button[type=submit]')];
+const disable=v=>buttons.forEach(b=>b.disabled=v);
+let user,db,busy=false;
+function attendance(){if(!form)return;const yes=form.elements.attendance.value==='yes';form.elements.guests.disabled=!yes;form.elements.guests.required=yes;}
+if(form)form.addEventListener('change',attendance);
+async function save(action,screen){if(!user||busy)return;busy=true;disable(true);status('Saving…');try{await action();sessionStorage.setItem('carnivalConfirmed',screen);location.href=screen+'.html';}catch(e){status('Unable to save. Please try again. '+(e.code||''));busy=false;disable(false);}}
+buttons.filter(b=>b.dataset.vote).forEach(b=>b.addEventListener('click',()=>save(()=>setDoc(doc(db,'predictions',user.uid),{gender:b.dataset.vote}),b.dataset.vote)));
+if(form)form.addEventListener('submit',e=>{e.preventDefault();const name=form.elements.guestName.value.trim();if(!name){status('Please enter your name.');return;}const attending=form.elements.attendance.value==='yes';save(()=>setDoc(doc(db,'rsvps',user.uid),{name,email:form.elements.email.value.trim(),message:form.dataset.previousMessage||'',attending,guests:attending?Number(form.elements.guests.value):0,updatedAt:serverTimestamp()}),'thanks');});
+try{const app=initializeApp(firebaseConfig),auth=getAuth(app);db=getFirestore(app);onAuthStateChanged(auth,async u=>{if(!u){try{await signInAnonymously(auth);}catch(e){status('Connection failed. Please reload.');}return;}user=u;if(form){try{const snap=await getDoc(doc(db,'rsvps',u.uid));if(snap.exists()){const d=snap.data();form.elements.guestName.value=d.name||'';form.elements.email.value=d.email||'';form.elements.attendance.value=d.attending?'yes':'no';form.elements.guests.value=String(d.guests||1);form.dataset.previousMessage=d.message||'';}attendance();}catch(e){status('Unable to load previous RSVP. Please reload.');return;}}disable(false);if(document.getElementById('boy'))onSnapshot(collection(db,'predictions'),s=>{let b=0,g=0;s.forEach(d=>{if(d.data().gender==='boy')b++;if(d.data().gender==='girl')g++;});const total=b+g,p=total?Math.round(b/total*100):0;document.getElementById('boy').textContent=p+'%';document.getElementById('girl').textContent=(total?100-p:0)+'%';},()=>status('Unable to load live results.'));});}catch(e){status('Firebase configuration unavailable.');}
